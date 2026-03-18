@@ -1,0 +1,117 @@
+@page "/products/new"
+@inject ProductApiService ProductApi
+@inject CategoryApiService CategoryApi
+@inject NavigationManager Nav
+
+<PageTitle>Create Product</PageTitle>
+
+<PageHeader Title="Create Product" Subtitle="Add a new product to the catalog" />
+
+<div class="bg-white shadow-sm ring-1 ring-gray-900/5 rounded-lg">
+    <EditForm Model="_form" OnValidSubmit="HandleSubmit" class="p-6">
+        <DataAnnotationsValidator />
+
+        @if (_error is not null)
+        {
+            <div class="mb-6">
+                <ErrorMessage Message="@_error" />
+            </div>
+        }
+
+        <div class="space-y-6">
+            <!-- Name field -->
+            <div>
+                <label for="name" class="block text-sm font-medium text-gray-700">Name</label>
+                <InputText id="name" @bind-Value="_form.Name" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 sm:text-sm" placeholder="Enter product name" />
+                <ValidationMessage For="@(() => _form.Name)" class="mt-1 text-sm text-red-600" />
+            </div>
+
+            <!-- Description field -->
+            <div>
+                <label for="description" class="block text-sm font-medium text-gray-700">Description</label>
+                <InputTextArea id="description" @bind-Value="_form.Description" rows="3" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 sm:text-sm" placeholder="Optional description" />
+                <ValidationMessage For="@(() => _form.Description)" class="mt-1 text-sm text-red-600" />
+            </div>
+
+            <!-- Price field -->
+            <div>
+                <label for="price" class="block text-sm font-medium text-gray-700">Price</label>
+                <InputNumber id="price" @bind-Value="_form.Price" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 sm:text-sm" placeholder="0.00" />
+                <ValidationMessage For="@(() => _form.Price)" class="mt-1 text-sm text-red-600" />
+            </div>
+
+            <!-- Stock field -->
+            <div>
+                <label for="stock" class="block text-sm font-medium text-gray-700">Stock</label>
+                <InputNumber id="stock" @bind-Value="_form.Stock" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 sm:text-sm" placeholder="0" />
+                <ValidationMessage For="@(() => _form.Stock)" class="mt-1 text-sm text-red-600" />
+            </div>
+
+            <!-- Category field -->
+            <div>
+                <label for="category" class="block text-sm font-medium text-gray-700">Category</label>
+                <InputSelect id="category" @bind-Value="_form.CategoryId" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 sm:text-sm">
+                    <option value="">-- None --</option>
+                    @foreach (var cat in _categories)
+                    {
+                        <option value="@cat.Id">@cat.Name</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="@(() => _form.CategoryId)" class="mt-1 text-sm text-red-600" />
+            </div>
+        </div>
+
+        <!-- Action buttons -->
+        <div class="mt-8 flex items-center justify-end gap-3 border-t border-gray-200 pt-6">
+            <a href="/products" class="rounded-md bg-white px-4 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 transition-colors">Cancel</a>
+            <button type="submit" disabled="@_isSubmitting" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                @(_isSubmitting ? "Saving..." : "Create Product")
+            </button>
+        </div>
+    </EditForm>
+</div>
+
+@code {
+    private CreateProductModel _form = new();
+    private List<CategoryResponse> _categories = [];
+    private bool _isSubmitting;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _categories = await CategoryApi.GetAllCategoriesAsync(); }
+        catch { /* non-fatal */ }
+    }
+
+    private async Task HandleSubmit()
+    {
+        _isSubmitting = true;
+        try
+        {
+            var request = new CreateProductRequest
+            {
+                Name = _form.Name,
+                Description = _form.Description,
+                Price = _form.Price,
+                Stock = _form.Stock,
+                CategoryId = _form.CategoryId == Guid.Empty ? null : _form.CategoryId
+            };
+            var id = await ProductApi.CreateProductAsync(request);
+            Nav.NavigateTo($"/products/{id}");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _isSubmitting = false; }
+    }
+
+    private class CreateProductModel
+    {
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        [System.ComponentModel.DataAnnotations.Range(0, double.MaxValue)]
+        public decimal Price { get; set; }
+        [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
+        public int Stock { get; set; }
+        public Guid? CategoryId { get; set; }
+    }
+}
